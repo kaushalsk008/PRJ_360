@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SignalSync — Adaptive Traffic Signal Control</title>
+  <!-- Chart.js loaded locally from static/ (offline capable) -->
+  <script src="{{ url_for('static', filename='chart.umd.min.js') }}"></script>
+  <style>
+    :root {
+      --bg-dark: #0b1120;
+      --card-bg: #1e293b;
+      --card-bg-subtle: #0f172a;
+      --card-border: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-green: #22c55e;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+      --accent-cyan: #06b6d4;
+      --accent-blue: #3b82f6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      padding: 24px;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--card-border);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, #10b981, #0ea5e9);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.3);
+    }
+
+    .brand-title h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .brand-title p {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .system-status {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .status-badge.status-idle {
+      background: rgba(148, 163, 184, 0.15);
+      border-color: rgba(148, 163, 184, 0.3);
+      color: #94a3b8;
+    }
+
+    .status-badge.status-running {
+      background: rgba(34, 197, 94, 0.15);
+      border-color: rgba(34, 197, 94, 0.4);
+      color: var(--accent-green);
+    }
+
+    .status-badge.status-finished {
+      background: rgba(59, 130, 246, 0.15);
+      border-color: rgba(59, 130, 246, 0.4);
+      color: var(--accent-blue);
+    }
+
+    .status-badge.status-error {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: var(--accent-red);
+    }
+
+    .status-badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: currentColor;
+    }
+
+    .status-badge.status-running .dot {
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 0.3; }
+      50% { opacity: 1; }
+      100% { opacity: 0.3; }
+    }
+
+    .sim-clock {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      background: #020617;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--card-border);
+      color: #38bdf8;
+    }
+
+    /* Clip Manager & Control Toolbar */
+    .control-toolbar {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    select.clip-select {
+      background: var(--card-bg-subtle);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      min-width: 240px;
+    }
+
+    select.clip-select option:disabled {
+      color: #64748b;
+      font-style: italic;
+    }
+
+    .btn {
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.3);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.1);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid var(--accent-red);
+      color: var(--accent-red);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--accent-red);
+      color: white;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(1);
+    }
+
+    .run-id-pill {
+      font-family: ui-monospace, monospace;
+      font-size: 12px;
+      background: var(--card-bg-subtle);
+      border: 1px solid var(--card-border);
+      padding: 4px 10px;
+      border-radius: 6px;
+      color: #cbd5e1;
+    }
+
+    /* Active Phase Hero Banner */
+    .hero-banner {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: 180px 1fr 220px;
+      align-items: center;
+      gap: 24px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Traffic Light Graphic */
+    .traffic-light-rig {
+      display: flex;
+      flex-direction: row;
+      background: #020617;
+      border: 2px solid #334155;
+      border-radius: 20px;
+      padding: 10px 14px;
+      gap: 12px;
+      width: fit-content;
+      margin: 0 auto;
+    }
+
+    .light-bulb {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #1e293b;
+      opacity: 0.18;
+      transition: all 0.25s ease;
+    }
+
+    .light-bulb.red.active {
+      background: var(--accent-red);
+      opacity: 1;
+      box-shadow: 0 0 18px var(--accent-red);
+    }
+
+    .light-bulb.amber.active {
+      background: var(--accent-amber);
+      opacity: 1;
+      box-shadow: 0 0 18px var(--accent-amber);
+    }
+
+    .light-bulb.green.active {
+      background: var(--accent-green);
+      opacity: 1;
+      box-shadow: 0 0 18px var(--accent-green);
+    }
+
+    .phase-details {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .phase-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+    }
+
+    .phase-title {
+      font-size: 26px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: color 0.25s ease;
+    }
+
+    .phase-title.phase-green {
+      color: var(--accent-green);
+    }
+
+    .phase-title.phase-amber {
+      color: var(--accent-amber);
+    }
+
+    .phase-sub {
+      font-size: 13px;
+      color: #cbd5e1;
+      min-height: 18px;
+    }
+
+    .countdown-box {
+      background: #020617;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      text-align: center;
+    }
+
+    .countdown-val {
+      font-size: 38px;
+      font-weight: 800;
+      font-family: ui-monospace, monospace;
+      color: var(--text-main);
+      line-height: 1;
+      transition: color 0.25s ease;
+    }
+
+    .countdown-val.phase-green {
+      color: var(--accent-green);
+    }
+
+    .countdown-val.phase-amber {
+      color: var(--accent-amber);
+    }
+
+    .countdown-lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Dynamic Lane Cards Grid */
+    .section-title {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .lanes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
+    }
+
+    .lane-card {
+      background: var(--card-bg);
+      border: 2px solid var(--card-border);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: all 0.2s ease;
+    }
+
+    .lane-card.is-green {
+      border-color: var(--accent-green);
+      box-shadow: 0 0 16px rgba(34, 197, 94, 0.15);
+    }
+
+    .lane-card.is-amber {
+      border-color: var(--accent-amber);
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.15);
+    }
+
+    .lane-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .lane-name {
+      font-size: 17px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lane-color-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .lane-signal-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pill-green {
+      background: rgba(34, 197, 94, 0.2);
+      color: var(--accent-green);
+      border: 1px solid var(--accent-green);
+    }
+
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--accent-amber);
+      border: 1px solid var(--accent-amber);
+    }
+
+    .pill-red {
+      background: rgba(239, 68, 68, 0.2);
+      color: var(--accent-red);
+      border: 1px solid var(--accent-red);
+    }
+
+    .lane-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      background: var(--card-bg-subtle);
+      padding: 12px;
+      border-radius: 8px;
+    }
+
+    .metric-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .metric-val {
+      font-size: 22px;
+      font-weight: 700;
+      font-family: ui-monospace, monospace;
+    }
+
+    .metric-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Wait Time Anti-Starvation Marker */
+    .wait-cap-bar {
+      margin-top: 4px;
+      background: #1e293b;
+      height: 4px;
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+
+    .wait-cap-fill {
+      height: 100%;
+      background: #38bdf8;
+      border-radius: 9999px;
+      transition: width 0.3s ease;
+    }
+
+    .wait-cap-fill.near-cap {
+      background: var(--accent-amber);
+    }
+
+    .wait-cap-fill.over-cap {
+      background: var(--accent-red);
+    }
+
+    .score-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .score-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .score-formula {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: ui-monospace, monospace;
+    }
+
+    .score-val {
+      font-weight: 700;
+      font-family: ui-monospace, monospace;
+      color: #38bdf8;
+      font-size: 16px;
+    }
+
+    .progress-bar-bg {
+      background: var(--card-bg-subtle);
+      height: 8px;
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      border-radius: 9999px;
+      transition: width 0.3s ease;
+    }
+
+    /* Analytics & Event Logs Layout */
+    .bottom-layout {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 20px;
+    }
+
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chart-container {
+      position: relative;
+      height: 240px;
+      width: 100%;
+    }
+
+    /* Events Table */
+    .events-table-wrapper {
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      text-align: left;
+      padding: 8px 10px;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--card-border);
+      position: sticky;
+      top: 0;
+      background: var(--card-bg);
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    td {
+      padding: 9px 10px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.4);
+    }
+
+    tr:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .badge-event-green {
+      color: var(--accent-green);
+      font-weight: 600;
+    }
+
+    .badge-event-amber {
+      color: var(--accent-amber);
+      font-weight: 600;
+    }
+
+    .lane-arrow {
+      color: #38bdf8;
+      font-weight: 600;
+    }
+
+    /* Video & Log Accordions */
+    .drawer-section {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .custom-accordion {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px 18px;
+    }
+
+    .custom-accordion summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+
+    .video-wrapper {
+      margin-top: 12px;
+      display: flex;
+      justify-content: center;
+    }
+
+    video {
+      max-width: 100%;
+      height: auto;
+      max-height: 380px;
+      border-radius: 8px;
+      border: 1px solid var(--card-border);
+    }
+
+    .log-box {
+      margin-top: 10px;
+      background: #020617;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      color: #94a3b8;
+      max-height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+
+    @media (max-width: 1024px) {
+      .hero-banner {
+        grid-template-columns: 1fr;
+        text-align: center;
+        gap: 16px;
+      }
+      .bottom-layout {
+        grid-template-columns: 1fr;
+      }
+      .drawer-section {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="brand">
+        <div class="brand-icon">🚦</div>
+        <div class="brand-title">
+          <h1>SignalSync Monitor</h1>
+          <p>Real-Time Adaptive Traffic Signal Optimization</p>
+        </div>
+      </div>
+      <div class="system-status">
+        <div class="status-badge status-idle" id="run-status-badge">
+          <span class="dot"></span>
+          <span id="run-status-text">IDLE</span>
+        </div>
+        <div class="sim-clock" id="sim-clock">Sim Time: 0.00s | Frame: 0</div>
+      </div>
+    </header>
+
+    <!-- Clip Selector & Process Controller -->
+    <div class="control-toolbar">
+      <div class="toolbar-group">
+        <span class="toolbar-label">Input Clip:</span>
+        <select class="clip-select" id="clip-dropdown">
+          <option value="" disabled selected>Loading available clips...</option>
+        </select>
+        <button class="btn btn-primary" id="btn-start" onclick="startRun()">
+          <span>▶ Start Real-Time Run</span>
+        </button>
+        <button class="btn btn-danger" id="btn-stop" onclick="stopRun()" disabled>
+          <span>⏹ Stop Run</span>
+        </button>
+      </div>
+      <div class="toolbar-group">
+        <span class="toolbar-label">Active Run:</span>
+        <span class="run-id-pill" id="active-run-pill">None</span>
+      </div>
+    </div>
+
+    <!-- Hero Banner: Phase & Countdown -->
+    <div class="hero-banner">
+      <div class="traffic-light-rig">
+        <div class="light-bulb red" id="hero-bulb-red"></div>
+        <div class="light-bulb amber" id="hero-bulb-amber"></div>
+        <div class="light-bulb green" id="hero-bulb-green"></div>
+      </div>
+
+      <div class="phase-details">
+        <div class="phase-label">Current Phase Status</div>
+        <div class="phase-title" id="hero-phase-title">INITIALIZING...</div>
+        <div class="phase-sub" id="hero-phase-sub">Waiting for telemetry stream from main.py</div>
+      </div>
+
+      <div class="countdown-box">
+        <div class="countdown-val" id="hero-countdown">--</div>
+        <div class="countdown-lbl">Phase Time Remaining</div>
+      </div>
+    </div>
+
+    <!-- Dynamic Lane Grid -->
+    <div>
+      <div class="section-title">
+        <span>Approaches & Lane Priority Metrics</span>
+      </div>
+      <div class="lanes-grid" id="lanes-container">
+        <!-- Rendered dynamically from live_status.lanes -->
+      </div>
+    </div>
+
+    <!-- Analytics & Scrolling Event Log -->
+    <div class="bottom-layout">
+      <!-- Live Count History Chart -->
+      <div class="panel">
+        <div class="section-title">
+          <span>Vehicle Volume Trends</span>
+        </div>
+        <div class="chart-container">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Signal Events Log -->
+      <div class="panel">
+        <div class="section-title">
+          <span>Recent Signal Events</span>
+        </div>
+        <div class="events-table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>State</th>
+                <th>Phase Transition</th>
+                <th>Decision Reason</th>
+              </tr>
+            </thead>
+            <tbody id="events-tbody">
+              <tr>
+                <td colspan="4" style="text-align: center; color: var(--text-muted);">No events recorded yet</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Video & Output Drawer -->
+    <div class="drawer-section">
+      <details class="custom-accordion">
+        <summary>▶ Annotated Video Preview</summary>
+        <div class="video-wrapper">
+          <video id="video-player" controls autoplay loop muted playsinline src="/video"></video>
+        </div>
+      </details>
+      <details class="custom-accordion">
+        <summary>▶ Process Terminal Logs</summary>
+        <div class="log-box" id="process-log-box">No active process logs</div>
+      </details>
+    </div>
+  </div>
+
+  <script>
+    // Setup Chart.js
+    const ctx = document.getElementById('trendChart').getContext('2d');
+    const trendChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: []
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 250 },
+        scales: {
+          x: {
+            grid: { color: 'rgba(51, 65, 85, 0.4)' },
+            ticks: { color: '#94a3b8', font: { size: 10 } }
+          },
+          y: {
+            grid: { color: 'rgba(51, 65, 85, 0.4)' },
+            ticks: { color: '#94a3b8' },
+            beginAtZero: true
+          }
+        },
+        plugins: {
+          legend: {
+            labels: { color: '#f8fafc', boxWidth: 12 }
+          }
+        }
+      }
+    });
+
+    let currentRunId = null;
+    let laneColorMap = {};
+    let latestEventReason = '';
+
+    // Load available clips into dropdown
+    async function loadClips() {
+      try {
+        const res = await fetch('/api/clips');
+        if (!res.ok) return;
+        const clips = await res.json();
+        const select = document.getElementById('clip-dropdown');
+
+        if (clips.length === 0) {
+          select.innerHTML = '<option disabled selected>No clips in clips/</option>';
+          return;
+        }
+
+        select.innerHTML = clips.map(c => {
+          if (c.calibrated) {
+            return `<option value="${c.name}">${c.name} (${c.lanes_count} lanes - Ready)</option>`;
+          } else {
+            return `<option value="${c.name}" disabled>${c.name} (Needs Calibration)</option>`;
+          }
+        }).join('');
+      } catch (err) {
+        console.error('Failed to load clips:', err);
+      }
+    }
+
+    // Process Start/Stop Controls
+    async function startRun() {
+      const select = document.getElementById('clip-dropdown');
+      const clipName = select.value;
+      if (!clipName) return;
+
+      document.getElementById('btn-start').disabled = true;
+      try {
+        const res = await fetch('/api/run/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ clip: clipName })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert('Failed to start run: ' + (data.error || 'Unknown error'));
+        }
+      } catch (err) {
+        alert('Network error starting run');
+      }
+    }
+
+    async function stopRun() {
+      try {
+        await fetch('/api/run/stop', { method: 'POST' });
+      } catch (err) {
+        console.error('Failed to stop run:', err);
+      }
+    }
+
+    // Poll process runner status
+    async function pollRunStatus() {
+      try {
+        const res = await fetch('/api/run/status');
+        if (!res.ok) return;
+        const data = await res.json();
+
+        const badge = document.getElementById('run-status-badge');
+        const text = document.getElementById('run-status-text');
+        const btnStart = document.getElementById('btn-start');
+        const btnStop = document.getElementById('btn-stop');
+        const pill = document.getElementById('active-run-pill');
+        const logBox = document.getElementById('process-log-box');
+
+        const st = data.status || 'idle';
+        badge.className = `status-badge status-${st}`;
+        text.textContent = st.toUpperCase();
+        pill.textContent = data.run_id || 'None';
+
+        if (data.log_tail) {
+          logBox.textContent = data.log_tail;
+        }
+
+        if (st === 'running') {
+          btnStart.disabled = true;
+          btnStop.disabled = false;
+        } else {
+          btnStart.disabled = false;
+          btnStop.disabled = true;
+        }
+      } catch (err) {
+        console.error('Run status error:', err);
+      }
+    }
+
+    // Fetch and render live telemetry
+    async function updateDashboard() {
+      try {
+        const res = await fetch('/api/status');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.status === 'waiting') return;
+
+        // Reset chart & cards if run_id changed
+        if (data.run_id && data.run_id !== currentRunId) {
+          currentRunId = data.run_id;
+          trendChart.data.labels = [];
+          trendChart.data.datasets = [];
+          trendChart.update();
+        }
+
+        if (data.lane_colors) {
+          laneColorMap = { ...laneColorMap, ...data.lane_colors };
+        }
+
+        // 1. Update Sim Clock
+        document.getElementById('sim-clock').textContent =
+          `Sim Time: ${data.sim_time.toFixed(2)}s | Frame: ${data.frame}`;
+
+        // 2. Update Hero Banner
+        const bulbRed = document.getElementById('hero-bulb-red');
+        const bulbAmber = document.getElementById('hero-bulb-amber');
+        const bulbGreen = document.getElementById('hero-bulb-green');
+        const phaseTitle = document.getElementById('hero-phase-title');
+        const phaseSub = document.getElementById('hero-phase-sub');
+        const countdown = document.getElementById('hero-countdown');
+
+        bulbRed.className = 'light-bulb red';
+        bulbAmber.className = 'light-bulb amber';
+        bulbGreen.className = 'light-bulb green';
+
+        countdown.textContent = data.time_left.toFixed(1) + 's';
+
+        if (data.state === 'GREEN') {
+          bulbGreen.className = 'light-bulb green active';
+          phaseTitle.textContent = `GREEN: ${data.green_lane.toUpperCase()}`;
+          phaseTitle.className = 'phase-title phase-green';
+          countdown.className = 'countdown-val phase-green';
+          phaseSub.textContent = latestEventReason || `Right-of-way active for ${data.green_lane.toUpperCase()}.`;
+        } else if (data.state === 'AMBER') {
+          bulbAmber.className = 'light-bulb amber active';
+          const nextTarget = data.next_green_lane ? data.next_green_lane.toUpperCase() : 'NEXT';
+          phaseTitle.textContent = `AMBER: ${data.green_lane.toUpperCase()} → ${nextTarget}`;
+          phaseTitle.className = 'phase-title phase-amber';
+          countdown.className = 'countdown-val phase-amber';
+          phaseSub.textContent = latestEventReason || `Clearance phase active. Preparing switch to ${nextTarget}.`;
+        }
+
+        // 3. Dynamic Lane Cards
+        const container = document.getElementById('lanes-container');
+        const lanes = data.lanes || {};
+        const laneKeys = Object.keys(lanes);
+
+        const maxCurrentScore = Math.max(...laneKeys.map(k => lanes[k].score || 0), 1.0);
+
+        let html = '';
+        laneKeys.forEach(laneKey => {
+          const lData = lanes[laneKey];
+          const isGreen = (data.state === 'GREEN' && laneKey === data.green_lane);
+          const isAmber = (data.state === 'AMBER' && laneKey === data.green_lane);
+          const hexCol = laneColorMap[laneKey] || '#38bdf8';
+
+          let cardClass = 'lane-card';
+          let pillHtml = '<div class="lane-signal-pill pill-red">● RED</div>';
+
+          if (isGreen) {
+            cardClass += ' is-green';
+            pillHtml = '<div class="lane-signal-pill pill-green">● GREEN</div>';
+          } else if (isAmber) {
+            cardClass += ' is-amber';
+            pillHtml = '<div class="lane-signal-pill pill-amber">● AMBER</div>';
+          }
+
+          const scorePercent = Math.min(100, Math.round((lData.score / maxCurrentScore) * 100));
+
+          const maxWaitVal = lData.max_wait || 18.0;
+          const waitPercent = Math.min(100, Math.round((lData.wait_time / maxWaitVal) * 100));
+          let waitFillClass = 'wait-cap-fill';
+          if (waitPercent >= 90) waitFillClass += ' over-cap';
+          else if (waitPercent >= 70) waitFillClass += ' near-cap';
+
+          html += `
+            <div class="${cardClass}">
+              <div class="lane-card-header">
+                <div class="lane-name">
+                  <span class="lane-color-dot" style="background: ${hexCol};"></span>
+                  <span>${laneKey}</span>
+                </div>
+                ${pillHtml}
+              </div>
+
+              <div class="lane-metrics">
+                <div class="metric-item">
+                  <span class="metric-val">${lData.raw_count}</span>
+                  <span class="metric-sub">Cars (smoothed: ${lData.smoothed_count})</span>
+                </div>
+                <div class="metric-item">
+                  <span class="metric-val">${lData.wait_time.toFixed(1)}s</span>
+                  <span class="metric-sub">Wait (cap: ${maxWaitVal.toFixed(0)}s)</span>
+                  <div class="wait-cap-bar" title="Starvation cap progress: ${lData.wait_time.toFixed(1)}s / ${maxWaitVal.toFixed(1)}s">
+                    <div class="${waitFillClass}" style="width: ${waitPercent}%;"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="score-block">
+                <div class="score-header">
+                  <span class="score-formula">${lData.smoothed_count} + (${lData.wait_time.toFixed(1)}s × 0.5)</span>
+                  <span class="score-val">${lData.score.toFixed(1)}</span>
+                </div>
+                <div class="progress-bar-bg">
+                  <div class="progress-bar-fill" style="width: ${scorePercent}%;"></div>
+                </div>
+              </div>
+            </div>
+          `;
+        });
+        container.innerHTML = html;
+
+        // 4. Update Event Log Table
+        updateEvents();
+        // 5. Update History Chart
+        updateChart(laneKeys);
+
+      } catch (err) {
+        console.error('Polling error:', err);
+      }
+    }
+
+    async function updateEvents() {
+      try {
+        const res = await fetch('/api/events?limit=10');
+        if (!res.ok) return;
+        const events = await res.json();
+        const tbody = document.getElementById('events-tbody');
+        if (!events || events.length === 0) return;
+
+        latestEventReason = events[0].reason || '';
+
+        tbody.innerHTML = events.map(e => {
+          const badgeClass = e.state === 'GREEN' ? 'badge-event-green' : 'badge-event-amber';
+          return `
+            <tr>
+              <td style="font-family: ui-monospace, monospace;">${e.sim_time.toFixed(2)}s</td>
+              <td class="${badgeClass}">${e.state}</td>
+              <td class="lane-arrow">${e.green_lane}</td>
+              <td style="color: #cbd5e1;">${e.reason}</td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error('Events error:', err);
+      }
+    }
+
+    async function updateChart(activeLaneKeys) {
+      try {
+        const res = await fetch('/api/history?limit=40');
+        if (!res.ok) return;
+        const history = await res.json();
+        if (!history || history.length === 0) return;
+
+        const lanesMap = {};
+        const timeLabels = [];
+
+        history.forEach(item => {
+          const label = item.sim_time.toFixed(1) + 's';
+          if (!timeLabels.includes(label)) timeLabels.push(label);
+          if (!lanesMap[item.lane]) lanesMap[item.lane] = [];
+          lanesMap[item.lane].push(item.count);
+        });
+
+        trendChart.data.labels = timeLabels;
+        const availableLanes = Object.keys(lanesMap);
+
+        trendChart.data.datasets = availableLanes.map(lane => ({
+          label: lane.toUpperCase(),
+          data: lanesMap[lane],
+          borderColor: laneColorMap[lane] || '#38bdf8',
+          backgroundColor: laneColorMap[lane] || '#38bdf8',
+          tension: 0.3,
+          borderWidth: 2,
+          pointRadius: 2
+        }));
+        trendChart.update();
+      } catch (err) {
+        console.error('Chart error:', err);
+      }
+    }
+
+    loadClips();
+    setInterval(pollRunStatus, 1000);
+    setInterval(updateDashboard, 800);
+    pollRunStatus();
+    updateDashboard();
+  </script>
+</body>
+</html>

@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SignalSync — Adaptive Traffic Signal Control Mockup</title>
+  <!-- Chart.js loaded from local static/ -->
+  <script src="static/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #0b1120;
+      --card-bg: #1e293b;
+      --card-bg-subtle: #0f172a;
+      --card-border: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-green: #22c55e;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+      --accent-cyan: #06b6d4;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      padding: 24px;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--card-border);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, #10b981, #0ea5e9);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.3);
+    }
+
+    .brand-title h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .brand-title p {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .system-status {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: var(--accent-green);
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .status-badge .dot {
+      width: 8px;
+      height: 8px;
+      background-color: var(--accent-green);
+      border-radius: 50%;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 0.3; }
+      50% { opacity: 1; }
+      100% { opacity: 0.3; }
+    }
+
+    .sim-clock {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      background: #020617;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--card-border);
+      color: #38bdf8;
+    }
+
+    /* Active Phase Hero Banner */
+    .hero-banner {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: 180px 1fr 220px;
+      align-items: center;
+      gap: 24px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    .traffic-light-rig {
+      display: flex;
+      flex-direction: row;
+      background: #020617;
+      border: 2px solid #334155;
+      border-radius: 20px;
+      padding: 10px 14px;
+      gap: 12px;
+      width: fit-content;
+      margin: 0 auto;
+    }
+
+    .light-bulb {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #1e293b;
+      opacity: 0.18;
+      transition: all 0.25s ease;
+    }
+
+    .light-bulb.red.active {
+      background: var(--accent-red);
+      opacity: 1;
+      box-shadow: 0 0 18px var(--accent-red);
+    }
+
+    .light-bulb.amber.active {
+      background: var(--accent-amber);
+      opacity: 1;
+      box-shadow: 0 0 18px var(--accent-amber);
+    }
+
+    .light-bulb.green.active {
+      background: var(--accent-green);
+      opacity: 1;
+      box-shadow: 0 0 18px var(--accent-green);
+    }
+
+    .phase-details {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .phase-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+    }
+
+    .phase-title {
+      font-size: 26px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .phase-title.phase-amber {
+      color: var(--accent-amber);
+    }
+
+    .phase-title.phase-green {
+      color: var(--accent-green);
+    }
+
+    .phase-sub {
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    .countdown-box {
+      background: #020617;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      text-align: center;
+    }
+
+    .countdown-val {
+      font-size: 38px;
+      font-weight: 800;
+      font-family: ui-monospace, monospace;
+      line-height: 1;
+    }
+
+    .countdown-val.phase-amber {
+      color: var(--accent-amber);
+    }
+
+    .countdown-lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .section-title {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Dynamic Lane Cards Grid */
+    .lanes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
+    }
+
+    .lane-card {
+      background: var(--card-bg);
+      border: 2px solid var(--card-border);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .lane-card.is-green {
+      border-color: var(--accent-green);
+      box-shadow: 0 0 16px rgba(34, 197, 94, 0.15);
+    }
+
+    .lane-card.is-amber {
+      border-color: var(--accent-amber);
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.15);
+    }
+
+    .lane-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .lane-name {
+      font-size: 17px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lane-color-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .lane-signal-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pill-green {
+      background: rgba(34, 197, 94, 0.2);
+      color: var(--accent-green);
+      border: 1px solid var(--accent-green);
+    }
+
+    .pill-amber {
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--accent-amber);
+      border: 1px solid var(--accent-amber);
+    }
+
+    .pill-red {
+      background: rgba(239, 68, 68, 0.2);
+      color: var(--accent-red);
+      border: 1px solid var(--accent-red);
+    }
+
+    .lane-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      background: var(--card-bg-subtle);
+      padding: 12px;
+      border-radius: 8px;
+    }
+
+    .metric-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .metric-val {
+      font-size: 22px;
+      font-weight: 700;
+      font-family: ui-monospace, monospace;
+    }
+
+    .metric-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Wait Time Anti-Starvation Marker */
+    .wait-cap-bar {
+      margin-top: 4px;
+      background: #1e293b;
+      height: 4px;
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+
+    .wait-cap-fill {
+      height: 100%;
+      background: #38bdf8;
+      border-radius: 9999px;
+      transition: width 0.3s ease;
+    }
+
+    .wait-cap-fill.near-cap {
+      background: var(--accent-amber);
+    }
+
+    .wait-cap-fill.over-cap {
+      background: var(--accent-red);
+    }
+
+    .score-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .score-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .score-formula {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: ui-monospace, monospace;
+    }
+
+    .score-val {
+      font-weight: 700;
+      font-family: ui-monospace, monospace;
+      color: #38bdf8;
+      font-size: 16px;
+    }
+
+    .progress-bar-bg {
+      background: var(--card-bg-subtle);
+      height: 8px;
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      border-radius: 9999px;
+      transition: width 0.3s ease;
+    }
+
+    .bottom-layout {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 20px;
+    }
+
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chart-container {
+      position: relative;
+      height: 240px;
+      width: 100%;
+    }
+
+    .events-table-wrapper {
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      text-align: left;
+      padding: 8px 10px;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--card-border);
+      position: sticky;
+      top: 0;
+      background: var(--card-bg);
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    td {
+      padding: 9px 10px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.4);
+    }
+
+    tr:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .badge-event-green {
+      color: var(--accent-green);
+      font-weight: 600;
+    }
+
+    .badge-event-amber {
+      color: var(--accent-amber);
+      font-weight: 600;
+    }
+
+    .lane-arrow {
+      color: #38bdf8;
+      font-weight: 600;
+    }
+
+    @media (max-width: 1024px) {
+      .hero-banner {
+        grid-template-columns: 1fr;
+        text-align: center;
+        gap: 16px;
+      }
+      .bottom-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 12px;
+      }
+      .brand-title h1 {
+        font-size: 18px;
+      }
+      .phase-title {
+        font-size: 20px;
+      }
+      .countdown-val {
+        font-size: 30px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="brand">
+        <div class="brand-icon">🚦</div>
+        <div class="brand-title">
+          <h1>SignalSync Monitor</h1>
+          <p>Real-Time Adaptive Traffic Signal Optimization</p>
+        </div>
+      </div>
+      <div class="system-status">
+        <div class="status-badge">
+          <span class="dot"></span>
+          <span>AUTONOMOUS ENGINE ACTIVE</span>
+        </div>
+        <div class="sim-clock">Sim Time: 8.30s | Frame: 249</div>
+      </div>
+    </header>
+
+    <!-- Hero Banner: Phase & Countdown -->
+    <div class="hero-banner">
+      <div class="traffic-light-rig">
+        <div class="light-bulb red"></div>
+        <div class="light-bulb amber active"></div>
+        <div class="light-bulb green"></div>
+      </div>
+
+      <div class="phase-details">
+        <div class="phase-label">Current Phase Status</div>
+        <div class="phase-title phase-amber">AMBER: LANE2 → LANE1</div>
+        <div class="phase-sub">Score advantage: lane1 (13.1) &gt; lane2 (10.8) * 1.2 -&gt; Switch</div>
+      </div>
+
+      <div class="countdown-box">
+        <div class="countdown-val phase-amber">1.0s</div>
+        <div class="countdown-lbl">Phase Time Remaining</div>
+      </div>
+    </div>
+
+    <!-- Dynamic Lane Grid (Exact Arithmetic Verified) -->
+    <div>
+      <div class="section-title">
+        <span>Approaches & Lane Priority Metrics</span>
+      </div>
+      <div class="lanes-grid">
+        <!-- Lane 1 Card (Incoming Green Candidate) -->
+        <div class="lane-card">
+          <div class="lane-card-header">
+            <div class="lane-name">
+              <span class="lane-color-dot" style="background: #f58742;"></span>
+              <span>lane1</span>
+            </div>
+            <div class="lane-signal-pill pill-red">● RED (NEXT)</div>
+          </div>
+          <div class="lane-metrics">
+            <div class="metric-item">
+              <span class="metric-val">11</span>
+              <span class="metric-sub">Cars (smoothed: 10.5)</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-val">5.3s</span>
+              <span class="metric-sub">Wait (cap: 18s)</span>
+              <div class="wait-cap-bar" title="Starvation cap progress: 5.3s / 18s">
+                <div class="wait-cap-fill" style="width: 29%;"></div>
+              </div>
+            </div>
+          </div>
+          <div class="score-block">
+            <div class="score-header">
+              <span class="score-formula">10.5 + (5.3s × 0.5)</span>
+              <span class="score-val">13.1</span>
+            </div>
+            <div class="progress-bar-bg">
+              <!-- Highest score: 13.1 / 13.1 = 100% -->
+              <div class="progress-bar-fill" style="width: 100%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lane 2 Card (Outgoing Green) -->
+        <div class="lane-card is-amber">
+          <div class="lane-card-header">
+            <div class="lane-name">
+              <span class="lane-color-dot" style="background: #8ff542;"></span>
+              <span>lane2</span>
+            </div>
+            <div class="lane-signal-pill pill-amber">● AMBER (CLEARING)</div>
+          </div>
+          <div class="lane-metrics">
+            <div class="metric-item">
+              <span class="metric-val">11</span>
+              <span class="metric-sub">Cars (smoothed: 10.8)</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-val">0.0s</span>
+              <span class="metric-sub">Wait (cap: 18s)</span>
+              <div class="wait-cap-bar" title="Starvation cap progress: 0.0s / 18s">
+                <div class="wait-cap-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+          </div>
+          <div class="score-block">
+            <div class="score-header">
+              <span class="score-formula">10.8 + (0.0s × 0.5)</span>
+              <span class="score-val">10.8</span>
+            </div>
+            <div class="progress-bar-bg">
+              <!-- 10.8 / 13.1 = 82% -->
+              <div class="progress-bar-fill" style="width: 82%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lane 3 Card -->
+        <div class="lane-card">
+          <div class="lane-card-header">
+            <div class="lane-name">
+              <span class="lane-color-dot" style="background: #42adf5;"></span>
+              <span>lane3</span>
+            </div>
+            <div class="lane-signal-pill pill-red">● RED</div>
+          </div>
+          <div class="lane-metrics">
+            <div class="metric-item">
+              <span class="metric-val">3</span>
+              <span class="metric-sub">Cars (smoothed: 3.5)</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-val">8.3s</span>
+              <span class="metric-sub">Wait (cap: 18s)</span>
+              <div class="wait-cap-bar" title="Starvation cap progress: 8.3s / 18s">
+                <div class="wait-cap-fill" style="width: 46%;"></div>
+              </div>
+            </div>
+          </div>
+          <div class="score-block">
+            <div class="score-header">
+              <span class="score-formula">3.5 + (8.3s × 0.5)</span>
+              <span class="score-val">7.7</span>
+            </div>
+            <div class="progress-bar-bg">
+              <!-- 7.7 / 13.1 = 59% -->
+              <div class="progress-bar-fill" style="width: 59%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Analytics & Scrolling Event Log -->
+    <div class="bottom-layout">
+      <!-- Live Count History Chart -->
+      <div class="panel">
+        <div class="section-title">
+          <span>Vehicle Volume Trends</span>
+        </div>
+        <div class="chart-container">
+          <canvas id="mockChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Unambiguous Signal Events Log Table -->
+      <div class="panel">
+        <div class="section-title">
+          <span>Recent Signal Events</span>
+        </div>
+        <div class="events-table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>State</th>
+                <th>Phase Transition</th>
+                <th>Decision Reason</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="font-family: ui-monospace, monospace;">8.30s</td>
+                <td class="badge-event-amber">AMBER</td>
+                <td class="lane-arrow">lane2 → lane1</td>
+                <td style="color: #cbd5e1;">Score advantage: lane1 (13.1) &gt; lane2 (10.8) * 1.2 -&gt; Switch</td>
+              </tr>
+              <tr>
+                <td style="font-family: ui-monospace, monospace;">4.00s</td>
+                <td class="badge-event-green">GREEN</td>
+                <td class="lane-arrow">lane2</td>
+                <td style="color: #cbd5e1;">AMBER complete -&gt; GREEN for lane2</td>
+              </tr>
+              <tr>
+                <td style="font-family: ui-monospace, monospace;">3.00s</td>
+                <td class="badge-event-amber">AMBER</td>
+                <td class="lane-arrow">lane1 → lane2</td>
+                <td style="color: #cbd5e1;">Score advantage: lane2 (16.6) &gt; lane1 (6.0) * 1.2 -&gt; Switch</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Initialize mock preview chart using bundled Chart.js and colors matching lanes.py
+    const ctx = document.getElementById('mockChart').getContext('2d');
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: ['1.0s', '2.0s', '3.0s', '4.0s', '5.0s', '6.0s', '7.0s', '8.0s'],
+        datasets: [
+          {
+            label: 'LANE1',
+            data: [6, 7, 7, 8, 9, 10, 11, 11],
+            borderColor: '#f58742', // Coral/orange (BGR: 66, 135, 245)
+            backgroundColor: '#f58742',
+            tension: 0.3,
+            borderWidth: 2,
+            pointRadius: 3
+          },
+          {
+            label: 'LANE2',
+            data: [15, 14, 14, 13, 12, 11, 11, 11],
+            borderColor: '#8ff542', // Bright lime (BGR: 66, 245, 143)
+            backgroundColor: '#8ff542',
+            tension: 0.3,
+            borderWidth: 2,
+            pointRadius: 3
+          },
+          {
+            label: 'LANE3',
+            data: [4, 4, 3, 3, 3, 4, 3, 3],
+            borderColor: '#42adf5', // Sky blue (BGR: 245, 173, 66)
+            backgroundColor: '#42adf5',
+            tension: 0.3,
+            borderWidth: 2,
+            pointRadius: 3
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: {
+            grid: { color: 'rgba(51, 65, 85, 0.4)' },
+            ticks: { color: '#94a3b8' }
+          },
+          y: {
+            grid: { color: 'rgba(51, 65, 85, 0.4)' },
+            ticks: { color: '#94a3b8' },
+            beginAtZero: true
+          }
+        },
+        plugins: {
+          legend: {
+            labels: { color: '#f8fafc', boxWidth: 12 }
+          }
+        }
+      }
+    });
+  </script>
+</body>
+</html>

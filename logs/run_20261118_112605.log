@@ -1,0 +1,15 @@
+[*] Initializing SignalSync [Run ID: run_20261118_112605]...
+    - Input Video: clips/clip1.mp4
+    - Detector: YOLOv8n (conf=0.25, imgsz=960)
+    - Calibrated Lanes: ['north', 'south', 'west', 'east']
+    - Timings: MinGreen=5.0s, MaxGreen=15.0s, Amber=2.0s, Margin=1.2
+    - Database: signalsync.db (WAL mode, isolated run_id)
+    - Real-time throttling: ENABLED
+[*] Processing 1429 frames (59.60s) at 24.0 FPS...
+[t=15.01s | Frame  360] AMBER (north → south) -> MAX_GREEN reached (15.0s) -> Switch to south
+[t=17.02s | Frame  408] GREEN (south) -> AMBER complete -> GREEN for south
+[t=32.03s | Frame  768] AMBER (south → west) -> MAX_GREEN reached (15.0s) -> Switch to west
+[t=34.03s | Frame  816] GREEN (west) -> AMBER complete -> GREEN for west
+[t=49.05s | Frame 1176] AMBER (west → east) -> MAX_GREEN reached (15.0s) -> Switch to east
+[t=51.05s | Frame 1224] GREEN (east) -> AMBER complete -> GREEN for east
+[*] Complete [Run: run_20261118_112605]: Processed 1429 frames.

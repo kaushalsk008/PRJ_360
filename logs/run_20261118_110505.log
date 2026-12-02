@@ -1,0 +1,13 @@
+[*] Initializing SignalSync [Run ID: run_20261118_110505]...
+    - Input Video: clips/clip.mp4
+    - Detector: YOLOv8n (conf=0.25, imgsz=960)
+    - Calibrated Lanes: ['lane1', 'lane2', 'lane3']
+    - Timings: MinGreen=3.0s, MaxGreen=7.0s, Amber=1.0s, Margin=1.2
+    - Database: signalsync.db (WAL mode, isolated run_id)
+    - Real-time throttling: ENABLED
+[*] Processing 310 frames (10.33s) at 30.0 FPS...
+[t= 3.00s | Frame   90] AMBER (lane1 → lane2) -> Score advantage: lane2 (16.6) > lane1 (6.0) * 1.2 -> Switch
+[t= 4.00s | Frame  120] GREEN (lane2) -> AMBER complete -> GREEN for lane2
+[t= 8.30s | Frame  249] AMBER (lane2 → lane1) -> Score advantage: lane1 (13.1) > lane2 (10.8) * 1.2 -> Switch
+[t= 9.30s | Frame  279] GREEN (lane1) -> AMBER complete -> GREEN for lane1
+[*] Complete [Run: run_20261118_110505]: Processed 310 frames.

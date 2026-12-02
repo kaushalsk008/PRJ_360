@@ -1,0 +1,22 @@
+{
+  "clip_name": "clip3.mp4",
+  "fps": 30.0,
+  "width": 1280,
+  "height": 720,
+  "lanes": {
+    "north_avenue": [350, 0, 560, 260],
+    "cross_street": [0, 220, 1280, 420],
+    "south_approach": [200, 520, 1280, 720]
+  },
+  "lane_colors": {
+    "north_avenue": "#f58742",
+    "cross_street": "#8ff542",
+    "south_approach": "#42adf5"
+  },
+  "timings": {
+    "min_green": 2.5,
+    "max_green": 6.0,
+    "amber_time": 1.0,
+    "switch_margin": 1.2
+  }
+}

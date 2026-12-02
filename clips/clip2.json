@@ -1,0 +1,24 @@
+{
+  "clip_name": "clip2.mp4",
+  "fps": 24.0,
+  "width": 1280,
+  "height": 720,
+  "lanes": {
+    "west": [0, 150, 450, 330],
+    "east": [650, 600, 1280, 720],
+    "north": [420, 0, 570, 170],
+    "south": [420, 550, 570, 720]
+  },
+  "lane_colors": {
+    "west": "#f58742",
+    "east": "#8ff542",
+    "north": "#42adf5",
+    "south": "#f43f5e"
+  },
+  "timings": {
+    "min_green": 4.0,
+    "max_green": 10.0,
+    "amber_time": 1.5,
+    "switch_margin": 1.2
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "clip_name": "clip.mp4",
+  "fps": 30.0,
+  "width": 720,
+  "height": 1280,
+  "lanes": {
+    "lane1": [150, 550, 330, 1280],
+    "lane2": [330, 550, 510, 1280],
+    "lane3": [510, 550, 720, 1280]
+  },
+  "lane_colors": {
+    "lane1": "#f58742",
+    "lane2": "#8ff542",
+    "lane3": "#42adf5"
+  },
+  "timings": {
+    "min_green": 3.0,
+    "max_green": 7.0,
+    "amber_time": 1.0,
+    "switch_margin": 1.2
+  }
+}
